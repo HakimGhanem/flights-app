@@ -43,3 +43,58 @@ class FlightsExplorer:
                     summary += f"- {airline}: {count} flights\n"
         
         return summary.strip()
+    
+    def top_country(self, airport: Optional[str] = None) -> Optional[tuple[str, int]]:
+        """
+        Returns the country with the most flights for the given airport.
+        Returns (country_name, count) or None if no data.
+        """
+        if self.df.empty or "from_country" not in self.df.columns:
+            return None
+        
+        df_filtered = self.df
+        if airport and "to_airport" in self.df.columns:
+            df_filtered = self.df[self.df["to_airport"].str.contains(airport, case=False, na=False)]
+        
+        if df_filtered.empty:
+            return None
+        
+        top = df_filtered["from_country"].value_counts().head(1)
+        if top.empty:
+            return None
+        
+        country = top.index[0]
+        count = int(top.iloc[0])
+        return (country, count)
+    
+    def num_countries(self, airport: Optional[str] = None) -> int:
+        """
+        Returns the number of unique countries for the given airport.
+        """
+        if self.df.empty or "from_country" not in self.df.columns:
+            return 0
+        
+        df_filtered = self.df
+        if airport and "to_airport" in self.df.columns:
+            df_filtered = self.df[self.df["to_airport"].str.contains(airport, case=False, na=False)]
+        
+        if df_filtered.empty:
+            return 0
+        
+        return df_filtered["from_country"].nunique()
+    
+    def top_n_countries(self, airport: Optional[str] = None, n: int = 3) -> pd.Series:
+        """
+        Returns the top N countries by flight count for the given airport.
+        """
+        if self.df.empty or "from_country" not in self.df.columns:
+            return pd.Series(dtype=int)
+        
+        df_filtered = self.df
+        if airport and "to_airport" in self.df.columns:
+            df_filtered = self.df[self.df["to_airport"].str.contains(airport, case=False, na=False)]
+        
+        if df_filtered.empty:
+            return pd.Series(dtype=int)
+        
+        return df_filtered["from_country"].value_counts().head(n)

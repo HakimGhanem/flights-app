@@ -32,5 +32,6 @@ services:
     volumes:
       # Монтируем только нужные файлы фронта, чтобы не перетирать Python-пакеты
       - ./app.py:/app/app.py
+      - ./flights:/app/flights
       - ./.env:/app/.env
     restart: unless-stopped

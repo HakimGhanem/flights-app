@@ -27,6 +27,7 @@ RUN pip install --no-cache-dir --upgrade pip \
 
 # Копируем файлы фронтенда
 COPY app.py .
+COPY flights/ flights/
 COPY .env .
 
 EXPOSE 8501

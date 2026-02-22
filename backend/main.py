@@ -1,8 +1,12 @@
 # backend/main.py
+from dotenv import load_dotenv
+load_dotenv()
+
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
+from typing import Optional
 
-from flights.api_client import fetch_today_schedule
+from flights.api_client import fetch_today_schedule, fetch_historical_data, DATA_SOURCE_LOG
 from flights.explorer import FlightsExplorer
 from flights.llm_adapter import ask_llm
 
@@ -54,3 +58,56 @@ Provide a clear, specific answer in English using ONLY the data above. Include n
 @app.get("/health")
 async def health_check():
     return {"status": "ok"}
+
+class HeatmapRequest(BaseModel):
+    airport_code: str
+    period: str = "week"  # "week" or "month"
+
+@app.post("/heatmap/data")
+async def get_heatmap_data(req: HeatmapRequest):
+    """
+    Fetches historical flight data for heatmap visualization.
+    Returns flight data for the specified period (week or month).
+    """
+    try:
+        # Determine number of days based on period
+        days = 7 if req.period == "week" else 30
+        
+        # Fetch historical data (returns tuple: df, is_demo)
+        flights_df, is_demo = await fetch_historical_data(req.airport_code, days=days)
+        
+        if flights_df.empty:
+            return {
+                "airport_code": req.airport_code,
+                "period": req.period,
+                "flights": [],
+                "total_flights": 0,
+                "is_demo": False,
+                "message": f"No flight data available for airport {req.airport_code} for the selected period."
+            }
+        
+        # Convert DataFrame to JSON-serializable format
+        flights_dict = flights_df.copy()
+        for col in ["departure_time", "arrival_time", "exit_time"]:
+            if col in flights_dict.columns:
+                flights_dict[col] = flights_dict[col].astype(str)
+        
+        flights_list = flights_dict.to_dict(orient="records")
+        
+        return {
+            "airport_code": req.airport_code,
+            "period": req.period,
+            "flights": flights_list,
+            "total_flights": len(flights_df),
+            "is_demo": is_demo,
+            "data_source": DATA_SOURCE_LOG[0] if DATA_SOURCE_LOG else "Unknown",
+            "date_range": {
+                "start": flights_df["date"].min() if "date" in flights_df.columns else None,
+                "end": flights_df["date"].max() if "date" in flights_df.columns else None
+            }
+        }
+    
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
